@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      var meta = document.querySelector('meta[name="color-scheme"]');
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        if (saved === "light" || saved === "dark") {
+          meta.content = saved;
+        } else {
+          meta.content = "light dark";
+        }
+      } catch (_err) {
+        meta.content = "light dark";
+      }
+    })();
+  </script>
+  <title>DocTrace | Hybrid Search &amp; Retrieval Evaluation</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-canvas: light-dark(#F8F7F4, #111317);
+      --bg-surface: light-dark(#FFFFFF, #1A1D24);
+      --bg-subtle: light-dark(#F0EEE9, #222630);
+      --ink-primary: light-dark(#17191E, #F1F3F6);
+      --ink-secondary: light-dark(#4B5260, #A9B2C0);
+      --border-strong: light-dark(#788292, #768092);
+      --border-subtle: light-dark(#D6DAE2, #2F3542);
+      --accent: light-dark(#0F52BA, #7AAEFF);
+      --accent-ink: light-dark(#FFFFFF, #0D1522);
+      --accent-soft: light-dark(#EBF2FC, #1C2940);
+      --pass-bg: light-dark(#ECFDF5, #0E2920);
+      --pass-ink: light-dark(#0D6E4F, #6EE7B7);
+      --fail-bg: light-dark(#FEF2F2, #2D1417);
+      --fail-ink: light-dark(#B42318, #FCA5A5);
+      --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --shadow-card: 0 1px 2px rgba(17, 19, 23, 0.06);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link:focus-visible {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 100;
+      padding: 10px 16px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    :where(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin-inline: auto;
+      padding-inline: clamp(14px, 3vw, 28px);
+    }
+
+    .site-header {
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-block: 14px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.01em;
+    }
+
+    .corpus-meta {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .header-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 44px;
+      padding-inline: 12px;
+      border-radius: var(--radius-sm);
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+
+    .nav-link:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-block-size: 44px;
+      min-inline-size: 44px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      background: var(--accent);
+    }
+
+    .theme-label-dark { display: none; }
+    .theme-label-light { display: inline; }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-label-dark {
+        display: inline;
+      }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-label-light {
+        display: none;
+      }
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-label-dark {
+      display: inline;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-label-light {
+      display: none;
+    }
+
+    main {
+      padding-block: clamp(20px, 3vw, 36px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(24px, 4vw, 40px);
+    }
+
+    .intro-band {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .intro-copy {
+      max-width: 68ch;
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      margin: 0 0 8px 0;
+      font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+      line-height: 1.25;
+    }
+
+    h3 {
+      margin: 0 0 6px 0;
+      font-size: 1rem;
+      line-height: 1.3;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 1rem;
+    }
+
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .workbench-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: clamp(14px, 2.4vw, 22px);
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+
+    .search-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field-grow {
+      flex: 1 1 240px;
+    }
+
+    label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      min-block-size: 44px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 0.9375rem;
+    }
+
+    textarea {
+      min-block-size: 96px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .sample-queries {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sample-label {
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+      margin-right: 4px;
+    }
+
+    .chip-btn {
+      min-block-size: 44px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      cursor: pointer;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .status-banner {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-size: 0.9375rem;
+    }
+
+    .status-banner.is-error {
+      background: var(--fail-bg);
+      color: var(--fail-ink);
+      border-color: var(--fail-ink);
+    }
+
+    .status-banner.is-pass {
+      background: var(--pass-bg);
+      color: var(--pass-ink);
+      border-color: var(--pass-ink);
+    }
+
+    .timing-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+    }
+
+    .hits-list {
+      list-style: none;
+      margin: 16px 0 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hit-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hit-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hit-id {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--accent);
+      overflow-wrap: anywhere;
+    }
+
+    .hit-ranks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-secondary);
+    }
+
+    .rank-tag {
+      padding: 2px 8px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+    }
+
+    .hit-quote {
+      margin: 0;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-surface);
+      font-size: 0.9375rem;
+      overflow-wrap: anywhere;
+    }
+
+    .hit-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .verify-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .metric-cell {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+    }
+
+    .metric-label {
+      display: block;
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.125rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+      margin-top: 14px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9375rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 10px 14px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+    }
+
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      background: var(--bg-subtle);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+
+    tbody tr:last-child th,
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+
+    .mode-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+      thead {
+        display: none;
+      }
+      tr {
+        margin: 10px;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        background: var(--bg-canvas);
+      }
+      tbody th {
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        text-align: right !important;
+      }
+      td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--ink-secondary);
+        text-align: left;
+        font-family: var(--font-sans);
+      }
+    }
+
+    dialog {
+      width: min(720px, calc(100vw - 24px));
+      max-height: 85dvh;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+    }
+
+    dialog::backdrop {
+      background: rgba(17, 19, 23, 0.6);
+    }
+
+    .dialog-inner {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .dialog-body {
+      padding: 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 0.9375rem;
+      line-height: 1.6;
+      max-height: 50dvh;
+      overflow-y: auto;
+    }
+
+    mark {
+      background: var(--accent-soft);
+      color: var(--ink-primary);
+      padding: 1px 3px;
+      border-radius: 2px;
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      padding-block: 18px;
+      color: var(--ink-secondary);
+      font-size: 0.875rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer-inner a {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <span class="brand-name">DocTrace</span>
+        <span id="corpus-badge" class="corpus-meta" aria-live="polite">Checking corpus...</span>
+      </div>
+      <nav class="header-nav" aria-label="Workspace views">
+        <a class="nav-link" href="#search-panel">Search &amp; Citations</a>
+        <a class="nav-link" href="#scorecard-panel">Eval Scorecard</a>
+        <a class="nav-link" href="/docs">OpenAPI</a>
+        <button id="load-bench-btn" type="button" class="btn btn-primary">Load Corpus &amp; Run Eval</button>
+        <button id="theme-toggle" type="button" class="btn" aria-label="Toggle color theme">
+          <span class="theme-label-light">Dark Mode</span>
+          <span class="theme-label-dark">Light Mode</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="container">
+    <section class="intro-band">
+      <div class="intro-copy">
+        <h1>Hybrid BM25 + Vector Retrieval &amp; Citation Grounding</h1>
+        <p class="lead">Inspect Reciprocal Rank Fusion provenance, verbatim character-offset citations, and comparative Recall@5, MRR, and faithfulness metrics across a 12-runbook engineering corpus.</p>
+      </div>
+    </section>
+
+    <div class="workbench-grid">
+      <section id="search-panel" class="panel" aria-labelledby="search-heading">
+        <h2 id="search-heading">Search &amp; Rank Provenance</h2>
+        <form id="search-form" class="search-form">
+          <div class="form-row">
+            <div class="field field-grow">
+              <label for="query-input">Technical query</label>
+              <input id="query-input" type="text" value="err_503_upstream_reset retry_budget" placeholder="e.g. rewrapping nonces ciphertexts encrypting" required>
+            </div>
+            <div class="field">
+              <label for="mode-select">Ranker</label>
+              <select id="mode-select">
+                <option value="hybrid" selected>hybrid (RRF)</option>
+                <option value="bm25">bm25 (lexical)</option>
+                <option value="dense">dense (SVD)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="topk-select">Top K</label>
+              <select id="topk-select">
+                <option value="3">3</option>
+                <option value="5" selected>5</option>
+                <option value="10">10</option>
+              </select>
+            </div>
+            <button id="search-btn" type="submit" class="btn btn-primary">Search Index</button>
+          </div>
+          <div class="sample-queries">
+            <span class="sample-label">Try:</span>
+            <button type="button" class="chip-btn" data-query="rewrapping nonces ciphertexts encrypting">morphological KMS</button>
+            <button type="button" class="chip-btn" data-query="FOR UPDATE OF e SKIP LOCKED LIMIT 32">exact SKIP LOCKED</button>
+            <button type="button" class="chip-btn" data-query="wal_level=logical max_slot_wal_keep_size">WAL logical slot</button>
+          </div>
+        </form>
+
+        <div id="search-status" class="status-banner" role="status" aria-live="polite">
+          Ready. Click "Load Corpus &amp; Run Eval" if the index is empty, then run a query.
+        </div>
+
+        <div id="timing-bar" class="timing-bar" hidden></div>
+        <ul id="hits-list" class="hits-list"></ul>
+      </section>
+
+      <aside class="panel" aria-labelledby="verify-heading">
+        <h2 id="verify-heading">Citation Faithfulness Check</h2>
+        <p class="lead">Test whether claims and numeric facts in an answer match the currently retrieved chunks.</p>
+        <form id="verify-form" class="search-form" style="margin-top: 12px;">
+          <div class="field">
+            <label for="answer-input">Answer with [doc:chunk] or [doc] citations</label>
+            <textarea id="answer-input" placeholder="Run a search first, then enter or verify a grounded claim citing [doc_id:chunk_id]."></textarea>
+          </div>
+          <div class="form-row">
+            <button id="verify-btn" type="submit" class="btn btn-primary">Verify Citations</button>
+          </div>
+        </form>
+        <div id="verify-status" class="status-banner" role="status" aria-live="polite">
+          Run a search to populate retrieved hits for grounding verification.
+        </div>
+        <div id="verify-metrics" class="verify-metrics" hidden></div>
+      </aside>
+    </div>
+
+    <section id="scorecard-panel" class="panel" aria-labelledby="scorecard-heading">
+      <div class="hit-header">
+        <div>
+          <h2 id="scorecard-heading">Benchmark Scorecard (12 Markdown Runbooks)</h2>
+          <p class="lead">Measured directly against <code>benchmarks/eval_dataset.json</code> using <code>evaluate_mode</code>.</p>
+        </div>
+      </div>
+
+      <div id="scorecard-status" class="status-banner" role="status" aria-live="polite">
+        No benchmark run executed in this browser session yet. Click "Load Corpus &amp; Run Eval" to measure BM25, Dense, and Hybrid RRF.
+      </div>
+
+      <div id="summary-table-wrap" class="table-wrapper" tabindex="0" role="region" aria-labelledby="summary-caption" hidden>
+        <table>
+          <caption id="summary-caption">Mode comparison (top_k=5, rrf_k=60)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mode</th>
+              <th scope="col" class="num">Recall@5</th>
+              <th scope="col" class="num">MRR</th>
+              <th scope="col" class="num">Faithfulness</th>
+              <th scope="col" class="num">Hallucinated</th>
+              <th scope="col" class="num">p50 (ms)</th>
+              <th scope="col" class="num">p95 (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="cases-table-wrap" class="table-wrapper" tabindex="0" role="region" aria-labelledby="cases-caption" hidden>
+        <table>
+          <caption id="cases-caption">Hybrid mode per-case breakdown</caption>
+          <thead>
+            <tr>
+              <th scope="col">Case ID</th>
+              <th scope="col" class="num">Recall@5</th>
+              <th scope="col" class="num">Reciprocal Rank</th>
+              <th scope="col" class="num">Faithfulness</th>
+              <th scope="col" class="num">Hallucinated</th>
+              <th scope="col" class="num">Latency (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="cases-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="chunk-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <div>
+          <h2 id="dialog-title">Chunk Citation Detail</h2>
+          <div id="dialog-coords" class="corpus-meta"></div>
+        </div>
+        <button id="dialog-close" type="button" class="btn">Close</button>
+      </div>
+      <div id="dialog-body" class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>DocTrace: Deterministic Hybrid BM25 + SVD Retrieval &amp; Grounding Eval</span>
+      <span><a href="/healthz">/healthz</a> | <a href="/corpus">/corpus</a> | <a href="/docs">/docs</a></span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var meta = document.querySelector('meta[name="color-scheme"]');
+      var themeBtn = document.getElementById("theme-toggle");
+      var mql = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function currentEffectiveScheme() {
+        if (meta.content === "dark" || meta.content === "light") {
+          return meta.content;
+        }
+        return mql.matches ? "dark" : "light";
+      }
+
+      themeBtn.addEventListener("click", function () {
+        var next = currentEffectiveScheme() === "dark" ? "light" : "dark";
+        var sys = mql.matches ? "dark" : "light";
+        try {
+          if (next === sys) {
+            localStorage.removeItem("color-scheme");
+            meta.content = "light dark";
+          } else {
+            localStorage.setItem("color-scheme", next);
+            meta.content = next;
+          }
+        } catch (_err) {
+          meta.content = next;
+        }
+      });
+
+      window.addEventListener("storage", function (ev) {
+        if (ev.key === "color-scheme") {
+          meta.content = (ev.newValue === "light" || ev.newValue === "dark") ? ev.newValue : "light dark";
+        }
+      });
+
+      var corpusBadge = document.getElementById("corpus-badge");
+      var loadBenchBtn = document.getElementById("load-bench-btn");
+      var searchForm = document.getElementById("search-form");
+      var queryInput = document.getElementById("query-input");
+      var modeSelect = document.getElementById("mode-select");
+      var topkSelect = document.getElementById("topk-select");
+      var searchStatus = document.getElementById("search-status");
+      var timingBar = document.getElementById("timing-bar");
+      var hitsList = document.getElementById("hits-list");
+
+      var verifyForm = document.getElementById("verify-form");
+      var answerInput = document.getElementById("answer-input");
+      var verifyStatus = document.getElementById("verify-status");
+      var verifyMetrics = document.getElementById("verify-metrics");
+
+      var scorecardStatus = document.getElementById("scorecard-status");
+      var summaryWrap = document.getElementById("summary-table-wrap");
+      var summaryTbody = document.getElementById("summary-tbody");
+      var casesWrap = document.getElementById("cases-table-wrap");
+      var casesTbody = document.getElementById("cases-tbody");
+
+      var dialog = document.getElementById("chunk-dialog");
+      var dialogTitle = document.getElementById("dialog-title");
+      var dialogCoords = document.getElementById("dialog-coords");
+      var dialogBody = document.getElementById("dialog-body");
+      var dialogClose = document.getElementById("dialog-close");
+
+      var lastHits = [];
+
+      function setBanner(el, text, variant) {
+        el.textContent = text;
+        el.className = "status-banner" + (variant ? " " + variant : "");
+      }
+
+      function clearChildren(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      async function refreshCorpusMeta() {
+        try {
+          var res = await fetch("/healthz");
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var data = await res.json();
+          corpusBadge.textContent = data.documents + " docs / " + data.chunks + " chunks";
+          if (data.chunks === 0) {
+            setBanner(
+              searchStatus,
+              "Index is currently empty (0 chunks). Click 'Load Corpus & Run Eval' above to index the 12 Markdown runbooks.",
+              ""
+            );
+          }
+          return data;
+        } catch (err) {
+          corpusBadge.textContent = "Index status unavailable";
+          setBanner(searchStatus, "Failed to reach /healthz: " + err.message, "is-error");
+          return null;
+        }
+      }
+
+      function openChunkDialog(hit) {
+        dialogTitle.textContent = (hit.metadata && hit.metadata.title) ? hit.metadata.title : hit.doc_id;
+        dialogCoords.textContent = hit.citation.ref + " (chars " + hit.citation.start_char + ".." + hit.citation.end_char + ")";
+        clearChildren(dialogBody);
+        var full = hit.text || "";
+        var quote = hit.citation.quote || "";
+        var pos = quote ? full.indexOf(quote) : -1;
+        if (pos >= 0) {
+          if (pos > 0) {
+            dialogBody.appendChild(document.createTextNode(full.slice(0, pos)));
+          }
+          var mark = document.createElement("mark");
+          mark.textContent = quote;
+          dialogBody.appendChild(mark);
+          if (pos + quote.length < full.length) {
+            dialogBody.appendChild(document.createTextNode(full.slice(pos + quote.length)));
+          }
+        } else {
+          dialogBody.textContent = full;
+        }
+        dialog.showModal();
+      }
+
+      dialogClose.addEventListener("click", function () {
+        dialog.close();
+      });
+
+      function renderHits(data) {
+        clearChildren(hitsList);
+        clearChildren(timingBar);
+        lastHits = data.hits || [];
+
+        var timingItems = [
+          "Mode: " + data.mode,
+          "BM25: " + data.timing.bm25_ms.toFixed(3) + " ms",
+          "Dense: " + data.timing.dense_ms.toFixed(3) + " ms",
+          "Fusion: " + data.timing.fusion_ms.toFixed(3) + " ms",
+          "Total: " + data.timing.total_ms.toFixed(3) + " ms"
+        ];
+        timingItems.forEach(function (label) {
+          var sp = document.createElement("span");
+          sp.textContent = label;
+          timingBar.appendChild(sp);
+        });
+        timingBar.hidden = false;
+
+        if (!lastHits.length) {
+          setBanner(
+            searchStatus,
+            "No matching chunks found for '" + data.query + "'. Load the corpus or try broader keywords.",
+            ""
+          );
+          return;
+        }
+
+        setBanner(searchStatus, "Returned " + lastHits.length + " ranked chunks for '" + data.query + "'.", "is-pass");
+
+        var topHit = lastHits[0];
+        if (!answerInput.value.trim()) {
+          answerInput.value = topHit.citation.quote + " " + topHit.citation.ref;
+        }
+
+        lastHits.forEach(function (hit) {
+          var li = document.createElement("li");
+          li.className = "hit-card";
+
+          var head = document.createElement("div");
+          head.className = "hit-header";
+
+          var idEl = document.createElement("span");
+          idEl.className = "hit-id";
+          idEl.textContent = "#" + hit.rank + " " + hit.citation.ref;
+          head.appendChild(idEl);
+
+          var ranks = document.createElement("div");
+          ranks.className = "hit-ranks";
+
+          var scoreTag = document.createElement("span");
+          scoreTag.className = "rank-tag";
+          scoreTag.textContent = "score " + hit.score.toFixed(5);
+          ranks.appendChild(scoreTag);
+
+          if (hit.bm25_rank !== null && hit.bm25_rank !== undefined) {
+            var bTag = document.createElement("span");
+            bTag.className = "rank-tag";
+            bTag.textContent = "BM25 #" + hit.bm25_rank;
+            ranks.appendChild(bTag);
+          }
+          if (hit.dense_rank !== null && hit.dense_rank !== undefined) {
+            var dTag = document.createElement("span");
+            dTag.className = "rank-tag";
+            dTag.textContent = "Dense #" + hit.dense_rank;
+            ranks.appendChild(dTag);
+          }
+          head.appendChild(ranks);
+          li.appendChild(head);
+
+          var quote = document.createElement("blockquote");
+          quote.className = "hit-quote";
+          quote.textContent = hit.citation.quote;
+          li.appendChild(quote);
+
+          var foot = document.createElement("div");
+          foot.className = "hit-footer";
+
+          var spanCoords = document.createElement("span");
+          spanCoords.textContent = "offsets " + hit.citation.start_char + ".." + hit.citation.end_char;
+          foot.appendChild(spanCoords);
+
+          var inspectBtn = document.createElement("button");
+          inspectBtn.type = "button";
+          inspectBtn.className = "btn";
+          inspectBtn.textContent = "Inspect Chunk";
+          inspectBtn.addEventListener("click", function () {
+            openChunkDialog(hit);
+          });
+          foot.appendChild(inspectBtn);
+
+          li.appendChild(foot);
+          hitsList.appendChild(li);
+        });
+      }
+
+      async function runSearch() {
+        var q = queryInput.value.trim();
+        if (!q) {
+          setBanner(searchStatus, "Enter a search query before submitting.", "is-error");
+          return;
+        }
+        setBanner(searchStatus, "Searching index...", "");
+        try {
+          var res = await fetch("/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              query: q,
+              mode: modeSelect.value,
+              top_k: Number(topkSelect.value),
+              rrf_k: 60
+            })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var data = await res.json();
+          renderHits(data);
+        } catch (err) {
+          setBanner(searchStatus, "Search request failed: " + err.message, "is-error");
+        }
+      }
+
+      searchForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        runSearch();
+      });
+
+      document.querySelectorAll(".chip-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          queryInput.value = btn.getAttribute("data-query") || "";
+          runSearch();
+        });
+      });
+
+      verifyForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        var text = answerInput.value.trim();
+        if (!text) {
+          setBanner(verifyStatus, "Enter an answer containing [doc:chunk] citations to verify.", "is-error");
+          return;
+        }
+        if (!lastHits.length) {
+          setBanner(verifyStatus, "Run a search first so there are retrieved chunks to verify against.", "is-error");
+          return;
+        }
+        setBanner(verifyStatus, "Checking citation grounding...", "");
+        try {
+          var res = await fetch("/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ answer_text: text, hits: lastHits })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var out = await res.json();
+          clearChildren(verifyMetrics);
+          var cards = [
+            ["Faithfulness Score", out.score.toFixed(2)],
+            ["Supported Claims", out.supported_claims + " / " + out.total_claims],
+            ["Valid Citations", String(out.valid_citations)],
+            ["Hallucinated / Unsupported", out.hallucinated_citations + " / " + out.unsupported_citations]
+          ];
+          cards.forEach(function (pair) {
+            var cell = document.createElement("div");
+            cell.className = "metric-cell";
+            var lbl = document.createElement("span");
+            lbl.className = "metric-label";
+            lbl.textContent = pair[0];
+            var val = document.createElement("span");
+            val.className = "metric-value";
+            val.textContent = pair[1];
+            cell.appendChild(lbl);
+            cell.appendChild(val);
+            verifyMetrics.appendChild(cell);
+          });
+          verifyMetrics.hidden = false;
+          var ok = out.score >= 0.999 && out.hallucinated_citations === 0;
+          setBanner(
+            verifyStatus,
+            ok
+              ? "PASS: All cited claims are grounded in the retrieved chunks."
+              : "FAIL: Detected ungrounded or hallucinated citations.",
+            ok ? "is-pass" : "is-error"
+          );
+        } catch (err) {
+          setBanner(verifyStatus, "Verification failed: " + err.message, "is-error");
+        }
+      });
+
+      function renderScorecard(payload) {
+        var reports = payload.evaluation.reports;
+        clearChildren(summaryTbody);
+        clearChildren(casesTbody);
+
+        ["bm25", "dense", "hybrid"].forEach(function (modeName) {
+          var rep = reports[modeName];
+          if (!rep) return;
+          var tr = document.createElement("tr");
+
+          var th = document.createElement("th");
+          th.scope = "row";
+          var pill = document.createElement("span");
+          pill.className = "mode-pill";
+          pill.textContent = rep.mode;
+          th.appendChild(pill);
+          tr.appendChild(th);
+
+          var cols = [
+            ["Recall@5", rep.recall_at_5.toFixed(4)],
+            ["MRR", rep.mrr.toFixed(4)],
+            ["Faithfulness", rep.citation_faithfulness.toFixed(4)],
+            ["Hallucinated", String(rep.hallucinated_citations)],
+            ["p50 (ms)", rep.latency.p50_ms.toFixed(3)],
+            ["p95 (ms)", rep.latency.p95_ms.toFixed(3)]
+          ];
+          cols.forEach(function (entry) {
+            var td = document.createElement("td");
+            td.className = "num";
+            td.setAttribute("data-label", entry[0]);
+            td.textContent = entry[1];
+            tr.appendChild(td);
+          });
+          summaryTbody.appendChild(tr);
+        });
+
+        var hybrid = reports.hybrid;
+        if (hybrid && hybrid.cases) {
+          hybrid.cases.forEach(function (c) {
+            var tr = document.createElement("tr");
+            var th = document.createElement("th");
+            th.scope = "row";
+            th.textContent = c.case_id;
+            tr.appendChild(th);
+
+            var cols = [
+              ["Recall@5", c.recall_at_5.toFixed(4)],
+              ["Reciprocal Rank", c.reciprocal_rank.toFixed(4)],
+              ["Faithfulness", c.citation_faithfulness.toFixed(4)],
+              ["Hallucinated", String(c.hallucinated_citations)],
+              ["Latency (ms)", c.latency_ms.toFixed(3)]
+            ];
+            cols.forEach(function (entry) {
+              var td = document.createElement("td");
+              td.className = "num";
+              td.setAttribute("data-label", entry[0]);
+              td.textContent = entry[1];
+              tr.appendChild(td);
+            });
+            casesTbody.appendChild(tr);
+          });
+        }
+
+        summaryWrap.hidden = false;
+        casesWrap.hidden = false;
+        setBanner(
+          scorecardStatus,
+          "Evaluated " + payload.dataset_cases + " benchmark cases across " + payload.indexed_documents + " documents (" + payload.indexed_chunks + " chunks).",
+          "is-pass"
+        );
+      }
+
+      async function loadCorpusAndRunEval() {
+        loadBenchBtn.disabled = true;
+        setBanner(scorecardStatus, "Indexing 12 Markdown runbooks and running BM25, Dense, and Hybrid evaluations...", "");
+        try {
+          var res = await fetch("/benchmark/run", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ load_into_index: true, top_k: 5, rrf_k: 60 })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var data = await res.json();
+          corpusBadge.textContent = data.indexed_documents + " docs / " + data.indexed_chunks + " chunks";
+          renderScorecard(data);
+          await runSearch();
+        } catch (err) {
+          setBanner(scorecardStatus, "Benchmark execution failed: " + err.message, "is-error");
+        } finally {
+          loadBenchBtn.disabled = false;
+        }
+      }
+
+      loadBenchBtn.addEventListener("click", loadCorpusAndRunEval);
+
+      refreshCorpusMeta().then(function (health) {
+        if (health && health.chunks > 0) {
+          loadCorpusAndRunEval();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

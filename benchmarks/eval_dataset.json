@@ -1,0 +1,74 @@
+[
+  {
+    "case_id": "morph_kms_rewrap",
+    "query": "rewrapping nonces ciphertexts encrypting",
+    "relevant_ids": ["06-kms-envelope-encryption#1", "06-kms-envelope-encryption#2"],
+    "answer_text": "Envelope encryption stores the wrapped DEK, 96-bit nonce, and key_version metadata alongside the ciphertext header [06-kms-envelope-encryption:06-kms-envelope-encryption#1]."
+  },
+  {
+    "case_id": "morph_oidc_federated",
+    "query": "federating identities exchanging credentials",
+    "relevant_ids": ["05-oidc-workload-federation#0"],
+    "answer_text": "Workload identity federation exchanges short-lived signed OIDC JWTs for scoped cloud credentials valid for 15 minutes [05-oidc-workload-federation:05-oidc-workload-federation#0]."
+  },
+  {
+    "case_id": "morph_kafka_assignor",
+    "query": "revoking assigning stateful topics",
+    "relevant_ids": ["03-kafka-consumer-rebalance#0", "03-kafka-consumer-rebalance#1"],
+    "answer_text": "CooperativeStickyAssignor revokes only moving partitions during a rebalance so healthy consumers continue polling [03-kafka-consumer-rebalance:03-kafka-consumer-rebalance#1]."
+  },
+  {
+    "case_id": "morph_k8s_evicting",
+    "query": "evicting starved containers draining",
+    "relevant_ids": ["08-kubernetes-pod-eviction#0", "08-kubernetes-pod-eviction#2"],
+    "answer_text": "Define PodDisruptionBudget rules with minAvailable 2 so voluntary node drains keep serving capacity [08-kubernetes-pod-eviction:08-kubernetes-pod-eviction#2]."
+  },
+  {
+    "case_id": "morph_tls_stapled",
+    "query": "stapling responders certificates expiring",
+    "relevant_ids": ["09-tls-ocsp-stapling#0", "09-tls-ocsp-stapling#1"],
+    "answer_text": "Edge proxies cache signed OCSP responder assertions valid for 24 to 72 hours inside the TLS ServerHello handshake [09-tls-ocsp-stapling:09-tls-ocsp-stapling#0]."
+  },
+  {
+    "case_id": "morph_proto_decoding",
+    "query": "decoding malformed nested submessages",
+    "relevant_ids": ["07-protobuf-wire-validation#0", "07-protobuf-wire-validation#1"],
+    "answer_text": "Set max_receive_message_length to 4194304 bytes and cap recursion depth at 32 nested submessages [07-protobuf-wire-validation:07-protobuf-wire-validation#1]."
+  },
+  {
+    "case_id": "exact_envoy_503",
+    "query": "err_503_upstream_reset x-envoy-overloaded per_try_timeout",
+    "relevant_ids": ["01-envoy-circuit-breaking#0", "01-envoy-circuit-breaking#1", "01-envoy-circuit-breaking#2"],
+    "answer_text": "Configure max_connections and max_pending_requests with a 20 percent retry_budget so overflow fails fast with x-envoy-overloaded [01-envoy-circuit-breaking:01-envoy-circuit-breaking#1]."
+  },
+  {
+    "case_id": "exact_wal_logical",
+    "query": "wal_level=logical max_slot_wal_keep_size 4096MB",
+    "relevant_ids": ["02-postgres-wal-checkpoints#0", "02-postgres-wal-checkpoints#2"],
+    "answer_text": "Enforce max_slot_wal_keep_size = 4096MB so stale logical replication slots invalidate before starving disk capacity [02-postgres-wal-checkpoints:02-postgres-wal-checkpoints#2]."
+  },
+  {
+    "case_id": "exact_redis_crossslot",
+    "query": "CROSSSLOT CRC16 16384 min-replicas-to-write",
+    "relevant_ids": ["04-redis-cluster-slot-migration#0", "04-redis-cluster-slot-migration#1", "04-redis-cluster-slot-migration#2"],
+    "answer_text": "Multi-key operations fail with CROSSSLOT unless callers wrap shared prefixes in curly brace hash tags [04-redis-cluster-slot-migration:04-redis-cluster-slot-migration#1]."
+  },
+  {
+    "case_id": "exact_outbox_skip_locked",
+    "query": "FOR UPDATE OF e SKIP LOCKED LIMIT 32 lock_token",
+    "relevant_ids": ["10-transactional-outbox-locking#1"],
+    "answer_text": "Workers claim pending outbox_events rows using SELECT FOR UPDATE OF e SKIP LOCKED LIMIT 32 with a monotonic lock_token [10-transactional-outbox-locking:10-transactional-outbox-locking#1]."
+  },
+  {
+    "case_id": "exact_token_bucket",
+    "query": "idle_ttl_secs 300 429 Retry-After X-RateLimit-Remaining",
+    "relevant_ids": ["11-rate-limiter-token-bucket#1", "11-rate-limiter-token-bucket#2"],
+    "answer_text": "Enforce bounded TTL eviction with max_keys 100000 and idle_ttl_secs 300 to prevent memory exhaustion [11-rate-limiter-token-bucket:11-rate-limiter-token-bucket#1]."
+  },
+  {
+    "case_id": "hybrid_rrf_formula",
+    "query": "Reciprocal Rank Fusion rrf_k 60 start_char citations",
+    "relevant_ids": ["12-hybrid-rrf-retrieval#1", "12-hybrid-rrf-retrieval#2"],
+    "answer_text": "Reciprocal Rank Fusion merges candidate rankings using rrf_k = 60 and returns verbatim start_char and end_char offsets [12-hybrid-rrf-retrieval:12-hybrid-rrf-retrieval#1]."
+  }
+]
